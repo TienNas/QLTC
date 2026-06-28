@@ -20,11 +20,16 @@ final transactionDateFilterProvider = StateProvider<TransactionDateFilter>((
   return TransactionDateFilter.thisMonth;
 });
 
+final transactionSearchQueryProvider = StateProvider<String>((ref) {
+  return '';
+});
+
 final transactionListProvider =
     FutureProvider.autoDispose<List<TransactionListItem>>((ref) async {
       final repository = ref.watch(transactionRepositoryProvider);
       final typeFilter = ref.watch(transactionTypeFilterProvider);
       final dateFilter = ref.watch(transactionDateFilterProvider);
+      final searchQuery = ref.watch(transactionSearchQueryProvider);
 
       String? type;
 
@@ -51,5 +56,6 @@ final transactionListProvider =
         type: type,
         startDate: startDate,
         endDate: endDate,
+        keyword: searchQuery,
       );
     });

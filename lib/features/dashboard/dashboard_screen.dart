@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/currency_formatter.dart';
+import '../../repositories/transaction_repository.dart';
 import 'dashboard_provider.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -18,7 +19,10 @@ class DashboardScreen extends ConsumerWidget {
         title: const Text('Tổng quan'),
         actions: [
           IconButton(
-            onPressed: () {},
+            tooltip: 'Cài đặt',
+            onPressed: () {
+              context.push('/settings');
+            },
             icon: const Icon(Icons.settings_rounded),
           ),
         ],
@@ -73,27 +77,29 @@ class DashboardScreen extends ConsumerWidget {
                   iconColor: AppColors.savingBlue,
                 ),
                 const SizedBox(height: 24),
-                const Text(
-                  'Giao dịch gần đây',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Giao dịch gần đây',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        context.go('/transactions');
+                      },
+                      child: const Text('Xem tất cả'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 if (summary.recentTransactions.isEmpty)
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: AppColors.cardWhite,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'Chưa có giao dịch nào.',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                  )
+                  const _EmptyRecentTransactionCard()
                 else
                   ...summary.recentTransactions.map(
                     (item) => _RecentTransactionCard(item: item),
@@ -105,7 +111,7 @@ class DashboardScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          context.go('/transactions/add');
+          context.push('/transactions/add');
         },
         child: const Icon(Icons.add_rounded),
       ),
@@ -141,7 +147,7 @@ class _BalanceCard extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 34,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 8),
@@ -209,7 +215,7 @@ class _SummaryCard extends StatelessWidget {
                   style: const TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 18,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ],
@@ -224,72 +230,135 @@ class _SummaryCard extends StatelessWidget {
 class _RecentTransactionCard extends StatelessWidget {
   const _RecentTransactionCard({required this.item});
 
-  final dynamic item;
+  final RecentTransactionItem item;
 
   @override
   Widget build(BuildContext context) {
     final transaction = item.transaction;
     final isIncome = transaction.type == 'income';
-    final title = transaction.note?.isNotEmpty == true
-        ? transaction.note!
-        : item.categoryName;
+    final amountColor = isIncome
+        ? AppColors.primaryGreen
+        : AppColors.expenseRed;
 
+    final title = _getTransactionTitle(item);
+
+    return InkWell(
+      onTap: () {
+        context.push('/transactions/${transaction.id}');
+      },
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.cardWhite,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: amountColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                isIncome
+                    ? Icons.arrow_downward_rounded
+                    : Icons.arrow_upward_rounded,
+                color: amountColor,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${item.categoryName} · ${item.walletName}',
+                    style: const TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              '${isIncome ? '+' : '-'}${formatVnd(transaction.amount)}',
+              style: TextStyle(color: amountColor, fontWeight: FontWeight.w900),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _getTransactionTitle(RecentTransactionItem item) {
+    final note = item.transaction.note?.trim();
+
+    if (note == null || note.isEmpty) {
+      return item.categoryName;
+    }
+
+    final firstLine = note.split('\n').first.trim();
+
+    if (firstLine.toLowerCase().startsWith('lý do:')) {
+      return firstLine.replaceFirst(RegExp(r'Lý do:\s*'), '').trim();
+    }
+
+    if (firstLine.toLowerCase().startsWith('ghi chú:')) {
+      return firstLine.replaceFirst(RegExp(r'Ghi chú:\s*'), '').trim();
+    }
+
+    return firstLine;
+  }
+}
+
+class _EmptyRecentTransactionCard extends StatelessWidget {
+  const _EmptyRecentTransactionCard();
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: AppColors.cardWhite,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
+      child: const Column(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: (isIncome ? AppColors.primaryGreen : AppColors.expenseRed)
-                  .withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-              isIncome
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-              color: isIncome ? AppColors.primaryGreen : AppColors.expenseRed,
-            ),
+          Icon(
+            Icons.receipt_long_rounded,
+            size: 42,
+            color: AppColors.primaryGreen,
           ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${item.categoryName} · ${item.walletName}',
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
+          SizedBox(height: 12),
           Text(
-            '${isIncome ? '+' : '-'}${formatVnd(transaction.amount)}',
+            'Chưa có giao dịch nào',
             style: TextStyle(
-              color: isIncome ? AppColors.primaryGreen : AppColors.expenseRed,
-              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
             ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Bấm nút + để thêm giao dịch đầu tiên.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),

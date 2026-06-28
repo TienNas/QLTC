@@ -265,6 +265,7 @@ class TransactionRepository {
     String? type,
     DateTime? startDate,
     DateTime? endDate,
+    String? keyword,
   }) async {
     final query = _database.select(_database.transactions).join([
       innerJoin(
@@ -308,7 +309,7 @@ class TransactionRepository {
 
     final rows = await query.get();
 
-    return rows.map((row) {
+    final items = rows.map((row) {
       final transaction = row.readTable(_database.transactions);
       final category = row.readTable(_database.categories);
       final wallet = row.readTable(_database.wallets);
@@ -318,6 +319,26 @@ class TransactionRepository {
         categoryName: category.name,
         walletName: wallet.name,
       );
+    }).toList();
+
+    final cleanKeyword = keyword?.trim().toLowerCase();
+
+    if (cleanKeyword == null || cleanKeyword.isEmpty) {
+      return items;
+    }
+
+    return items.where((item) {
+      final transaction = item.transaction;
+
+      final searchableText = [
+        item.categoryName,
+        item.walletName,
+        transaction.note ?? '',
+        transaction.type == 'income' ? 'thu nhập' : 'chi tiêu',
+        transaction.amount.round().toString(),
+      ].join(' ').toLowerCase();
+
+      return searchableText.contains(cleanKeyword);
     }).toList();
   }
 

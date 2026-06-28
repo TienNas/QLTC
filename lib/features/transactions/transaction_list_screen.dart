@@ -15,6 +15,7 @@ class TransactionListScreen extends ConsumerWidget {
     final transactionsAsync = ref.watch(transactionListProvider);
     final typeFilter = ref.watch(transactionTypeFilterProvider);
     final dateFilter = ref.watch(transactionDateFilterProvider);
+    final searchQuery = ref.watch(transactionSearchQueryProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -35,6 +36,17 @@ class TransactionListScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            _SearchBox(
+              searchQuery: searchQuery,
+              onChanged: (value) {
+                ref.read(transactionSearchQueryProvider.notifier).state = value
+                    .trim();
+              },
+              onClear: () {
+                ref.read(transactionSearchQueryProvider.notifier).state = '';
+              },
+            ),
+            const SizedBox(height: 18),
             const Text(
               'Loại giao dịch',
               style: TextStyle(
@@ -129,7 +141,9 @@ class TransactionListScreen extends ConsumerWidget {
               ),
               data: (items) {
                 if (items.isEmpty) {
-                  return const _EmptyTransactionState();
+                  return _EmptyTransactionState(
+                    hasSearchQuery: searchQuery.trim().isNotEmpty,
+                  );
                 }
 
                 final groupedItems = _groupTransactionsByDate(items);
@@ -165,7 +179,7 @@ class TransactionListScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () {
-          context.go('/transactions/add');
+          context.push('/transactions/add');
         },
         child: const Icon(Icons.add_rounded),
       ),
@@ -204,6 +218,45 @@ class TransactionListScreen extends ConsumerWidget {
     }
 
     return '${date.day}/${date.month}/${date.year}';
+  }
+}
+
+class _SearchBox extends StatelessWidget {
+  const _SearchBox({
+    required this.searchQuery,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  final String searchQuery;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: TextEditingController(text: searchQuery)
+        ..selection = TextSelection.collapsed(offset: searchQuery.length),
+      onChanged: onChanged,
+      keyboardType: TextInputType.text,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Tìm theo ghi chú, danh mục, ví tiền...',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: searchQuery.isEmpty
+            ? null
+            : IconButton(
+                onPressed: onClear,
+                icon: const Icon(Icons.close_rounded),
+              ),
+        filled: true,
+        fillColor: AppColors.cardWhite,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
   }
 }
 
@@ -290,7 +343,7 @@ class _TransactionCard extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        context.go('/transactions/${item.transaction.id}');
+        context.push('/transactions/${item.transaction.id}');
       },
       borderRadius: BorderRadius.circular(18),
       child: Container(
@@ -379,7 +432,9 @@ class _TransactionCard extends StatelessWidget {
 }
 
 class _EmptyTransactionState extends StatelessWidget {
-  const _EmptyTransactionState();
+  const _EmptyTransactionState({required this.hasSearchQuery});
+
+  final bool hasSearchQuery;
 
   @override
   Widget build(BuildContext context) {
@@ -399,26 +454,30 @@ class _EmptyTransactionState extends StatelessWidget {
               color: AppColors.lightGreen,
               borderRadius: BorderRadius.circular(24),
             ),
-            child: const Icon(
-              Icons.receipt_long_rounded,
+            child: Icon(
+              hasSearchQuery
+                  ? Icons.search_off_rounded
+                  : Icons.receipt_long_rounded,
               size: 34,
               color: AppColors.primaryGreen,
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'Chưa có giao dịch',
-            style: TextStyle(
+          Text(
+            hasSearchQuery ? 'Không tìm thấy giao dịch' : 'Chưa có giao dịch',
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w900,
               color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Thêm giao dịch đầu tiên để bắt đầu theo dõi thu chi.',
+          Text(
+            hasSearchQuery
+                ? 'Thử đổi từ khóa hoặc bộ lọc thời gian/loại giao dịch.'
+                : 'Thêm giao dịch đầu tiên để bắt đầu theo dõi thu chi.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary),
+            style: const TextStyle(color: AppColors.textSecondary),
           ),
         ],
       ),
